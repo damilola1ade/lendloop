@@ -1,6 +1,16 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { sign } from "./adapter/transport.mjs";
+import env from "@next/env";
+env.loadEnvConfig(process.cwd());
+const deployment = process.env.CONVEX_DEPLOYMENT;
+if (!/^dev:[a-z0-9-]+$/.test(deployment ?? "") || process.env.CONVEX_DEPLOY_KEY)
+  throw new Error(
+    "Select a development deployment without a deploy key before running live checks.",
+  );
+console.log(
+  `target: ${deployment}; checking development workflow error handling.`,
+);
 const config = Object.fromEntries(
   (await readFile(new URL("../.env.local", import.meta.url), "utf8"))
     .split("\n")
@@ -19,7 +29,7 @@ const rows = (table) =>
         "data",
         table,
         "--deployment",
-        "hardy-wolf-334",
+        deployment.slice(4),
         "--limit",
         "100",
         "--format",

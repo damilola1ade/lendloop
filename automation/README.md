@@ -1,10 +1,12 @@
 # Self-hosted LendLoop automation
 
-The editor is **http://localhost:5678**. Three workflows are imported, published and connected to `dev:hardy-wolf-334`:
+The editor is **http://localhost:5678**. Three workflow exports are included. Import, publish, and connect them to your own development deployment, selected by `CONVEX_DEPLOYMENT` in `.env.local`:
 
 - **LendLoop · Request notifications** receives signed events through the verifier, selects a template, calls the private signer and returns a committed Convex receipt.
 - **LendLoop · Daily overdue reminders** runs at **09:00 UTC**. It pages 50 references at a time, handles one reminder at a time, retries transient delivery failures up to three times and records totals even for an empty run. A return can safely win the reminder race.
 - **LendLoop · Automation error report** receives production failures from the other two workflows and records only an execution ID, operation and safe error code. It has no error workflow of its own, preventing recursion.
+
+In the commands below, replace `YOUR_DEV_DEPLOYMENT` with your deployment name without the `dev:` prefix. The npm helpers read it from `.env.local` automatically and print the selected target before connecting.
 
 The durable **in-app notification log** is shown in loan activity/details. Optional Gmail delivery sends new notifications from Convex after the logged receipt commits; n8n never sees addresses or email bodies. See [Gmail setup](../README.md#gmail-setup). One deliberate mismatched-template failure was recorded while verifying error handling; it is expected test evidence.
 
@@ -23,7 +25,7 @@ Keep Docker Desktop and the machine running. Quick Tunnel hostnames are temporar
 To stop local services, first pause dispatch on the intended development deployment, then stop Docker:
 
 ```sh
-npx convex env set --deployment hardy-wolf-334 AUTOMATION_ENABLED false
+npx convex env set --deployment YOUR_DEV_DEPLOYMENT AUTOMATION_ENABLED false
 npm run automation:down
 ```
 
@@ -56,7 +58,7 @@ npm test
 npm run automation:verify
 npm run automation:test-live
 npm run automation:overdue
-npx convex run --deployment hardy-wolf-334 automation:checkConnection '{}'
+npx convex run --deployment YOUR_DEV_DEPLOYMENT automation:checkConnection '{}'
 ```
 
 - `npm test`: frontend/backend/domain/transport tests plus adapter checks. It covers signatures, byte changes, nonces/replays, private-operation allowlists, missing configuration, recipient scope and idempotency. No live fixture seeding.
@@ -86,7 +88,7 @@ A leased dispatcher waits for prior queued/leased revisions. HTTP 429, 409, time
 Inspect structured `operations`, `outbox` and `runs` in the development Convex dashboard. Resolve the actual configuration/network issue, then use the existing internal operator replay for an undelivered event:
 
 ```sh
-npx convex run --deployment hardy-wolf-334 automation:replay '{"eventId":"COPY_THE_FAILED_EVENT_ID"}'
+npx convex run --deployment YOUR_DEV_DEPLOYMENT automation:replay '{"eventId":"COPY_THE_FAILED_EVENT_ID"}'
 ```
 
 This retains the event's semantic key and writes an audit record. Delivered events are no-ops. Ordinary users cannot call this internal function. Avoid multiplying request-workflow retries with dispatcher retries: request HTTP nodes do not retry; the dispatcher owns their retry budget. Reminder callbacks use three bounded n8n attempts, where no outbox retry is involved.

@@ -28,7 +28,15 @@ test("CSP uses a fresh nonce for each document and restricts embedding", async (
 
 test("CSP blocks scripts without a nonce while the catalog remains interactive", async ({
   page,
+  context,
+  baseURL,
 }) => {
+  if (!process.env.PLAYWRIGHT_PRODUCTION) {
+    // Intercepted documents need permission to reach Next.js's localhost HMR socket.
+    await context.grantPermissions(["local-network-access"], {
+      origin: baseURL,
+    });
+  }
   await page.route("**/", async (route) => {
     const response = await route.fetch();
     const html = await response.text();
