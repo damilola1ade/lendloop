@@ -1,0 +1,70 @@
+{
+  "name": "lendloop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "next dev --hostname localhost",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests --max-warnings=0",
+    "test": "node automation/build.mjs && vitest run",
+    "test:browser": "playwright test",
+    "format": "prettier --write src tests shared *.ts *.mjs README.md",
+    "automation:setup": "node automation/setup.mjs",
+    "automation:up": "npm run automation:setup && node automation/build.mjs && docker compose --env-file .env.local -f automation/compose.yaml up -d --build --wait",
+    "automation:status": "docker compose --env-file .env.local -f automation/compose.yaml ps",
+    "automation:down": "docker compose --env-file .env.local -f automation/compose.yaml --profile tunnel down",
+    "automation:import": "node automation/import.mjs",
+    "automation:publish": "node automation/publish.mjs",
+    "automation:connect": "node automation/connect.mjs",
+    "automation:verify": "node automation/verify-workflows.mjs",
+    "automation:test-live": "node automation/test-live.mjs",
+    "automation:overdue": "node automation/run-overdue.mjs",
+    "automation:check": "node automation/check-connection.mjs"
+  },
+  "dependencies": {
+    "@clerk/nextjs": "^7.15.3",
+    "@hookform/resolvers": "7.1.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "convex": "1.52.0",
+    "date-fns": "4.4.0",
+    "lucide-react": "0.562.0",
+    "next": "16.5.3",
+    "nodemailer": "11.4.1",
+    "radix-ui": "1.10.1",
+    "react": "19.3.1",
+    "react-day-picker": "9.14.0",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.94.0",
+    "tailwind-merge": "3.7.3",
+    "tailwindcss": "4.3.5",
+    "tw-animate-css": "1.5.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@edge-runtime/vm": "5.0.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@types/nodemailer": "8.0.2",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "convex-test": "0.0.76",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "ws": "8.23.4"
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "id": "LendLoopErrorV1",
+  "name": "LendLoop · Automation error report",
+  "active": false,
+  "nodes": [
+    {
+      "id": "Workflowfailed",
+      "name": "Workflow failed",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "Redacterrormetadata",
+      "name": "Redact error metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const source=$json;\nconst id=source.execution?.id ?? source.trigger?.error?.executionId ?? 'unknown';\nconst operation=source.workflow?.id === 'LendLoopNotifyV1' ? 'notification' : source.workflow?.id === 'LendLoopOverdueV1' ? 'overdue' : 'unknown';\nreturn [{json:{v:1,execution:String(id).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,100)||'unknown',operation,code:'WORKFLOW_FAILED'}}];"
+      },
+      "position": [
+        250,
+        0
+      ]
+    },
+    {
+      "id": "Recordsafeerror",
+      "name": "Record safe error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "parameters": {
+        "method": "POST",
+        "url": "http://signer:8787/operations/error",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "position": [
+        500,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LendLoopSignerV1",
+          "name": "LendLoop Private Signer"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Workflow failed": {
+      "main": [
+        [
+          {
+            "node": "Redact error metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redact error metadata": {
+      "main": [
+        [
+          {
+            "node": "Record safe error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "versionId": "26a6059c-0e84-4482-80cb-a18578104b1a",
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false
+  },
+  "pinData": {},
+  "tags": []
+}

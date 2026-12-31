@@ -1,0 +1,521 @@
+{
+  "id": "LendLoopOverdueV1",
+  "name": "LendLoop · Daily overdue reminders",
+  "active": false,
+  "nodes": [
+    {
+      "id": "Everydayat09UTC",
+      "name": "Every day at 09 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 9 * * *"
+            }
+          ]
+        }
+      },
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "Manualtest",
+      "name": "Manual test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
+      "id": "Initializerun",
+      "name": "Initialize run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "return [{json:{v:1,key:'overdue_'+String($execution.id).replace(/[^a-zA-Z0-9_-]/g,''),startedAt:Date.now(),pages:0,eligible:0,delivered:0,skipped:0,failed:0,cursor:null,day:null}}];"
+      },
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "id": "Pagestate",
+      "name": "Page state",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "position": [
+        460,
+        0
+      ]
+    },
+    {
+      "id": "Fetchoverduepage",
+      "name": "Fetch overdue page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "parameters": {
+        "method": "POST",
+        "url": "http://signer:8787/operations/page",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({v:1,cursor:$json.cursor,limit:50}) }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "position": [
+        680,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LendLoopSignerV1",
+          "name": "LendLoop Private Signer"
+        }
+      }
+    },
+    {
+      "id": "Preparepageitems",
+      "name": "Prepare page items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const state = {...$('Page state').item.json};\nconst page = $json;\nif (page.v !== 1 || !Array.isArray(page.items) || typeof page.boardDate !== 'string' || !(page.nextCursor === null || typeof page.nextCursor === 'string')) throw new Error('INVALID_PAGE');\nif (state.day && state.day !== page.boardDate) throw new Error('STALE_BOARD_DAY');\nstate.day = page.boardDate; state.cursor = page.nextCursor; state.pages++; state.eligible += page.items.length;\nreturn (page.items.length ? page.items : [{ref:null}]).map(item=>({json:{ref:item.ref,state,newPage:true}}));"
+      },
+      "position": [
+        900,
+        0
+      ]
+    },
+    {
+      "id": "Loopoverreminders",
+      "name": "Loop over reminders",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "parameters": {
+        "batchSize": 1,
+        "options": {
+          "reset": "={{ $json.newPage === true }}"
+        }
+      },
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "id": "Hasreminder",
+      "name": "Has reminder",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Has reminder",
+              "leftValue": "={{ typeof $json.ref === 'string' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1340,
+        160
+      ]
+    },
+    {
+      "id": "Deliverreminder",
+      "name": "Deliver reminder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "parameters": {
+        "method": "POST",
+        "url": "http://signer:8787/operations/reminder",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({v:1,ref:$json.ref,boardDate:$json.state.day,template:'overdue'}) }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "position": [
+        1560,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LendLoopSignerV1",
+          "name": "LendLoop Private Signer"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 10000
+    },
+    {
+      "id": "Classifyoutcome",
+      "name": "Classify outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const result = $json.result;\nconst outcome = ['delivered','already_delivered'].includes(result) ? 'delivered' : ['skipped_returned','skipped_ineligible','skipped_stale_day'].includes(result) ? 'skipped' : 'failed';\nreturn [{json:{outcome}}];"
+      },
+      "position": [
+        1780,
+        100
+      ]
+    },
+    {
+      "id": "Emptypage",
+      "name": "Empty page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "return [{json:{outcome:'empty'}}];"
+      },
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "id": "Collectpageoutcomes",
+      "name": "Collect page outcomes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const state = {...$('Prepare page items').first().json.state};\nfor (const item of $input.all()) { const outcome=item.json.outcome; if (['delivered','skipped','failed'].includes(outcome)) state[outcome]++; }\nreturn [{json:state}];"
+      },
+      "position": [
+        1340,
+        -160
+      ]
+    },
+    {
+      "id": "Hasanotherpage",
+      "name": "Has another page",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Has another page",
+              "leftValue": "={{ typeof $json.cursor === 'string' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1560,
+        -160
+      ]
+    },
+    {
+      "id": "Recordrunsummary",
+      "name": "Record run summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "parameters": {
+        "method": "POST",
+        "url": "http://signer:8787/operations/finish",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({v:1,key:$json.key,day:$json.day,startedAt:$json.startedAt,pages:$json.pages,eligible:$json.eligible,delivered:$json.delivered,skipped:$json.skipped,failed:$json.failed}) }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "position": [
+        1780,
+        -240
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LendLoopSignerV1",
+          "name": "LendLoop Private Signer"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 10000
+    },
+    {
+      "id": "Checkpermanentfailures",
+      "name": "Check permanent failures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const state=$('Has another page').item.json;\nif ($json.result !== 'recorded') throw new Error('SUMMARY_NOT_RECORDED');\nif (state.failed > 0) throw new Error('PERMANENT_ITEM_FAILURE');\nreturn [{json:{result:'complete',pages:state.pages,eligible:state.eligible,delivered:state.delivered,skipped:state.skipped,failed:state.failed}}];"
+      },
+      "position": [
+        2000,
+        -240
+      ]
+    }
+  ],
+  "connections": {
+    "Every day at 09 UTC": {
+      "main": [
+        [
+          {
+            "node": "Initialize run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual test": {
+      "main": [
+        [
+          {
+            "node": "Initialize run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize run": {
+      "main": [
+        [
+          {
+            "node": "Page state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page state": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue page": {
+      "main": [
+        [
+          {
+            "node": "Prepare page items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare page items": {
+      "main": [
+        [
+          {
+            "node": "Loop over reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop over reminders": {
+      "main": [
+        [
+          {
+            "node": "Collect page outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has reminder": {
+      "main": [
+        [
+          {
+            "node": "Deliver reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Empty page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deliver reminder": {
+      "main": [
+        [
+          {
+            "node": "Classify outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify outcome": {
+      "main": [
+        [
+          {
+            "node": "Loop over reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Empty page": {
+      "main": [
+        [
+          {
+            "node": "Loop over reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect page outcomes": {
+      "main": [
+        [
+          {
+            "node": "Has another page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has another page": {
+      "main": [
+        [
+          {
+            "node": "Page state",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record run summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record run summary": {
+      "main": [
+        [
+          {
+            "node": "Check permanent failures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "versionId": "0ed92cf1-6e4e-47df-a726-848e5510f265",
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "errorWorkflow": "LendLoopErrorV1"
+  },
+  "pinData": {},
+  "tags": []
+}

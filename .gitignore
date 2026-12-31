@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+.env*
+!.env.example
+*.tsbuildinfo
+playwright-report/
+test-results/
+.DS_Store
+
+# Private authenticated browser sessions
+.auth/
+
+# Generated adapter build and private credential import files
+automation/adapter/transport.mjs
+automation/.private/

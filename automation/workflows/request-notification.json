@@ -1,0 +1,170 @@
+{
+  "id": "LendLoopNotifyV1",
+  "name": "LendLoop · Request notifications",
+  "active": false,
+  "nodes": [
+    {
+      "id": "Signedevent",
+      "name": "Signed event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-events",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "lendloop-events",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LendLoopWebhookV1",
+          "name": "LendLoop Private Webhook"
+        }
+      }
+    },
+    {
+      "id": "Selecttemplate",
+      "name": "Select template",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const event = $json.body;\nconst templates = { 'request.created': 'created', 'request.approved': 'approved', 'request.declined': 'declined', 'request.cancelled': 'cancelled', 'request.expired': 'expired', 'loan.returned': 'returned' };\nif (!event || event.v !== 1 || typeof event.eventId !== 'string' || !Object.hasOwn(templates, event.kind) || Object.keys(event).sort().join() !== 'eventId,kind,v') throw new Error('INVALID_EVENT');\nreturn [{json:{v:1,eventId:event.eventId,template:templates[event.kind]}}];"
+      },
+      "position": [
+        250,
+        0
+      ]
+    },
+    {
+      "id": "Lognotification",
+      "name": "Log notification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "parameters": {
+        "method": "POST",
+        "url": "http://signer:8787/operations/notification",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "position": [
+        500,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LendLoopSignerV1",
+          "name": "LendLoop Private Signer"
+        }
+      }
+    },
+    {
+      "id": "Verifyreceipt",
+      "name": "Verify receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "if ($json.v !== 1 || $json.result !== 'delivered' || typeof $json.receipt !== 'string' || $json.eventId !== $('Select template').item.json.eventId) throw new Error('INVALID_RECEIPT');\nreturn [{json:$json}];"
+      },
+      "position": [
+        750,
+        0
+      ]
+    },
+    {
+      "id": "Confirmdelivery",
+      "name": "Confirm delivery",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "position": [
+        1000,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Signed event": {
+      "main": [
+        [
+          {
+            "node": "Select template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select template": {
+      "main": [
+        [
+          {
+            "node": "Log notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log notification": {
+      "main": [
+        [
+          {
+            "node": "Verify receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify receipt": {
+      "main": [
+        [
+          {
+            "node": "Confirm delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "versionId": "63f9c03b-7503-4fd3-b67a-d8cf546059ae",
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "errorWorkflow": "LendLoopErrorV1"
+  },
+  "pinData": {},
+  "tags": []
+}

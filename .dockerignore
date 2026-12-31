@@ -1,0 +1,6 @@
+**
+!automation/
+!automation/adapter/
+!automation/adapter/server.mjs
+!automation/adapter/transport.mjs
+!automation/adapter/Dockerfile
