@@ -29,7 +29,7 @@ type Prompt =
   | { kind: "trust"; lender: Lender }
   | { kind: "decision"; loan: Loan; action: Decision }
   | { kind: "loan"; id: string };
-export function FrontendApplication() {
+export function LendLoopApp() {
   const { user, isLoaded } = useUser();
   const pathname = usePathname();
   if (!isLoaded && pathname !== "/")
@@ -77,7 +77,7 @@ function ApplicationContent({ account }: { account?: Member }) {
   };
   const options =
     page === "admin"
-      ? ["All loans", "Listings", "Lenders"]
+      ? ["All loans", "Listings", "Lenders", "Users"]
       : ["All", "Pending", "Approved", "Overdue", "History"];
   const requestedTab = params.get("tab");
   const tab =

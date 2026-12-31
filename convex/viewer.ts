@@ -1,4 +1,4 @@
-import { mutation, query, internalMutation } from "./_generated/server";
+import { mutation, query, internalMutation, env } from "./_generated/server";
 import { v } from "convex/values";
 import { member } from "./projections";
 import { clock } from "./lib/loans";
@@ -83,8 +83,8 @@ export const bootstrapAdmin = internalMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     if (
-      process.env.ADMIN_BOOTSTRAP_ENABLED !== "true" ||
-      args.identity !== process.env.ADMIN_BOOTSTRAP_IDENTITY
+      env.ADMIN_BOOTSTRAP_ENABLED !== "true" ||
+      args.identity !== env.ADMIN_BOOTSTRAP_IDENTITY
     )
       fail("FORBIDDEN");
     const user = await ctx.db
@@ -93,6 +93,11 @@ export const bootstrapAdmin = internalMutation({
       .unique();
     if (!user) fail("NOT_FOUND");
     if (user.role === "admin") return null;
+    const existingAdmin = await ctx.db
+      .query("users")
+      .withIndex("role", (q) => q.eq("role", "admin"))
+      .first();
+    if (existingAdmin) fail("ADMIN_ALREADY_CONFIGURED");
     await ctx.db.patch(user._id, { role: "admin" });
     await ctx.db.insert("audit", {
       actor: "operator",

@@ -71,6 +71,16 @@ For the walkthrough, make a new request with the borrower account and approve it
 
 ## Recovery
 
+If notifications stop and the tunnel logs report `Unauthorized: Tunnel not found`, its temporary registration has expired even though the container is running. Restart it, reconnect the development callback, then check the signed round trip:
+
+```sh
+docker compose --env-file .env.local -f automation/compose.yaml --profile tunnel restart tunnel
+npm run automation:connect
+npm run automation:check
+```
+
+Events that already exhausted their retry budget remain failed and require the controlled replay below. Use a stable hosted verifier or persistent tunnel for reliable operation beyond local development.
+
 A leased dispatcher waits for prior queued/leased revisions. HTTP 429, 409, timeouts and transient failures retry with fresh transport signatures while keeping the original event ID. Retries are bounded; delivery callback and outbox updates cannot overwrite an already committed receipt. A reconciler recovers due/abandoned leases and flags missed daily runs. Reminder item failures do not prevent later items from completing; a summary is saved before a permanent item failure is surfaced.
 
 Inspect structured `operations`, `outbox` and `runs` in the development Convex dashboard. Resolve the actual configuration/network issue, then use the existing internal operator replay for an undelivered event:

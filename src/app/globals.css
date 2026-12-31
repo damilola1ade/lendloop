@@ -2343,6 +2343,9 @@ h3,
 .notification-item time { font-size: 11px; color: var(--muted); }
 .notification-message { padding: 14px 10px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .notification-message[role="alert"] { color: var(--red); }
+.role-help { color: var(--muted); font-size: 14px; line-height: 1.5; margin-bottom: 18px; }
+.admin-users [data-slot="select-trigger"] { min-width: 110px; flex: none; }
+.admin-users .person { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 530px) {
   .member-app .actions { gap: 10px; }
   .member-app .add .add-label { display: none; }

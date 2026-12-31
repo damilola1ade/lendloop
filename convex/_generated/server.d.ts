@@ -30,6 +30,8 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly ADMIN_BOOTSTRAP_ENABLED: string | undefined;
+  readonly ADMIN_BOOTSTRAP_IDENTITY: string | undefined;
   readonly APP_URL: string | undefined;
   readonly AUTOMATION_ENABLED: string | undefined;
   readonly BOARD_TIMEZONE: string | undefined;

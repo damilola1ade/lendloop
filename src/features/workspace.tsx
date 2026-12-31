@@ -19,6 +19,7 @@ import { Art, Person, Status, Face } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Empty } from "./catalog";
+import { AdminUsers } from "./admin-users";
 export type Decision = "approve" | "decline" | "cancel" | "return";
 export function LoanActions({
   loan,
@@ -111,7 +112,7 @@ export function WorkspaceView({
   const admin = page === "admin",
     inventory = page === "listings" || (admin && tab === "Listings");
   const options = admin
-    ? ["All loans", "Listings", "Lenders"]
+    ? ["All loans", "Listings", "Lenders", "Users"]
     : ["All", "Pending", "Approved", "Overdue", "History"];
   const visible = loans.filter(
     (l) =>
@@ -151,7 +152,9 @@ export function WorkspaceView({
           </TabsList>
         </div>
         <TabsContent value={tab}>
-          {loading ? (
+          {admin && tab === "Users" ? (
+            <AdminUsers />
+          ) : loading ? (
             <p role="status">Loading…</p>
           ) : inventory ? (
             tools.length ? (

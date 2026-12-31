@@ -7,6 +7,247 @@ import type { Id } from "../convex/_generated/dataModel";
 const modules = import.meta.glob("../convex/**/*.ts");
 const key = () => crypto.randomUUID();
 
+describe("administrator role management", () => {
+  it("rejects guests and ordinary users, including self-promotion", async () => {
+    const f = await setup();
+    const args = {
+      id: f.s.id,
+      role: "admin" as const,
+      expected: "user" as const,
+      commandId: key(),
+    };
+    await expect(
+      f.t.query(api.admin.users, {
+        paginationOpts: { numItems: 24, cursor: null },
+      }),
+    ).rejects.toThrow("UNAUTHENTICATED");
+    await expect(f.t.mutation(api.admin.setRole, args)).rejects.toThrow(
+      "UNAUTHENTICATED",
+    );
+    await expect(
+      f.sam.query(api.admin.users, {
+        paginationOpts: { numItems: 24, cursor: null },
+      }),
+    ).rejects.toThrow("FORBIDDEN");
+    await expect(f.sam.mutation(api.admin.setRole, args)).rejects.toThrow(
+      "FORBIDDEN",
+    );
+    expect((await f.sam.query(api.viewer.me, {}))?.role).toBe("user");
+  });
+
+  it("paginates profiles without exposing authentication identifiers", async () => {
+    const f = await setup();
+    const first = await f.operator.query(api.admin.users, {
+      paginationOpts: { numItems: 2, cursor: null },
+    });
+    expect(first.page).toHaveLength(2);
+    expect(first.isDone).toBe(false);
+    const next = await f.operator.query(api.admin.users, {
+      paginationOpts: { numItems: 2, cursor: first.continueCursor },
+    });
+    expect(next.page).toHaveLength(2);
+    for (const user of [...first.page, ...next.page]) {
+      expect(user).toHaveProperty("role");
+      expect(user).not.toHaveProperty("identity");
+    }
+  });
+
+  it("audits promotions and revocations and immediately enforces the new role", async () => {
+    const f = await setup();
+    const operator = (await f.operator.query(api.viewer.me, {}))!;
+    await f.operator.mutation(api.admin.setRole, {
+      id: f.s.id,
+      role: "admin",
+      expected: "user",
+      commandId: key(),
+    });
+    expect((await f.sam.query(api.viewer.me, {}))?.role).toBe("admin");
+    expect(
+      (
+        await f.sam.query(api.admin.users, {
+          paginationOpts: { numItems: 24, cursor: null },
+        })
+      ).page,
+    ).toHaveLength(4);
+    await f.operator.mutation(api.admin.setRole, {
+      id: f.s.id,
+      role: "user",
+      expected: "admin",
+      commandId: key(),
+    });
+    await expect(
+      f.sam.query(api.admin.users, {
+        paginationOpts: { numItems: 24, cursor: null },
+      }),
+    ).rejects.toThrow("FORBIDDEN");
+    const audit = await f.t.run((ctx) =>
+      ctx.db
+        .query("audit")
+        .withIndex("target", (q) => q.eq("target", f.s.id))
+        .take(10),
+    );
+    expect(
+      audit.map(({ actor, before, after, reason }) => ({
+        actor,
+        before,
+        after,
+        reason,
+      })),
+    ).toEqual([
+      {
+        actor: operator.id,
+        before: "user",
+        after: "admin",
+        reason: "ROLE_ASSIGNMENT",
+      },
+      {
+        actor: operator.id,
+        before: "admin",
+        after: "user",
+        reason: "ROLE_ASSIGNMENT",
+      },
+    ]);
+  });
+
+  it("handles retries and no-op assignments without duplicate audit events", async () => {
+    const f = await setup();
+    const args = {
+      id: f.s.id,
+      role: "admin" as const,
+      expected: "user" as const,
+      commandId: key(),
+    };
+    expect(await f.operator.mutation(api.admin.setRole, args)).toBe(f.s.id);
+    expect(await f.operator.mutation(api.admin.setRole, args)).toBe(f.s.id);
+    await f.operator.mutation(api.admin.setRole, { ...args, commandId: key() });
+    const audit = await f.t.run((ctx) =>
+      ctx.db
+        .query("audit")
+        .withIndex("target", (q) => q.eq("target", f.s.id))
+        .take(10),
+    );
+    expect(audit).toHaveLength(1);
+    await expect(
+      f.operator.mutation(api.admin.setRole, { ...args, role: "user" }),
+    ).rejects.toThrow("COMMAND_REUSED");
+  });
+
+  it("rejects stale expected roles and preserves the last admin", async () => {
+    const f = await setup();
+    await expect(
+      f.operator.mutation(api.admin.setRole, {
+        id: f.s.id,
+        role: "admin",
+        expected: "admin",
+        commandId: key(),
+      }),
+    ).rejects.toThrow("REVISION_CONFLICT");
+    const operator = (await f.operator.query(api.viewer.me, {}))!;
+    await expect(
+      f.operator.mutation(api.admin.setRole, {
+        id: operator.id,
+        role: "user",
+        expected: "admin",
+        commandId: key(),
+      }),
+    ).rejects.toThrow("LAST_ADMIN");
+    expect((await f.operator.query(api.viewer.me, {}))?.role).toBe("admin");
+  });
+
+  it("allows self-demotion when another admin remains, and denies subsequent admin calls", async () => {
+    const f = await setup();
+    await f.operator.mutation(api.admin.setRole, {
+      id: f.s.id,
+      role: "admin",
+      expected: "user",
+      commandId: key(),
+    });
+    await f.sam.mutation(api.admin.setRole, {
+      id: f.s.id,
+      role: "user",
+      expected: "admin",
+      commandId: key(),
+    });
+    await expect(
+      f.sam.mutation(api.admin.setRole, {
+        id: f.m.id,
+        role: "admin",
+        expected: "user",
+        commandId: key(),
+      }),
+    ).rejects.toThrow("FORBIDDEN");
+  });
+
+  it("keeps an administrator when two demotions compete", async () => {
+    const f = await setup();
+    await f.operator.mutation(api.admin.setRole, {
+      id: f.s.id,
+      role: "admin",
+      expected: "user",
+      commandId: key(),
+    });
+    const operator = (await f.operator.query(api.viewer.me, {}))!;
+    const results = await Promise.allSettled([
+      f.operator.mutation(api.admin.setRole, {
+        id: operator.id,
+        role: "user",
+        expected: "admin",
+        commandId: key(),
+      }),
+      f.sam.mutation(api.admin.setRole, {
+        id: f.s.id,
+        role: "user",
+        expected: "admin",
+        commandId: key(),
+      }),
+    ]);
+    expect(
+      results.filter((result) => result.status === "fulfilled"),
+    ).toHaveLength(1);
+    const remaining = await f.t.run((ctx) =>
+      ctx.db
+        .query("users")
+        .withIndex("role", (q) => q.eq("role", "admin"))
+        .take(2),
+    );
+    expect(remaining).toHaveLength(1);
+  });
+
+  it("restricts first-admin bootstrap to its explicit guard and refuses additional bootstraps", async () => {
+    const f = await setup();
+    try {
+      vi.stubEnv("ADMIN_BOOTSTRAP_ENABLED", "false");
+      vi.stubEnv("ADMIN_BOOTSTRAP_IDENTITY", "https://clerk.test|maya");
+      await expect(
+        f.t.mutation(internal.viewer.bootstrapAdmin, {
+          identity: "https://clerk.test|maya",
+        }),
+      ).rejects.toThrow("FORBIDDEN");
+      vi.stubEnv("ADMIN_BOOTSTRAP_ENABLED", "true");
+      await expect(
+        f.t.mutation(internal.viewer.bootstrapAdmin, {
+          identity: "https://clerk.test|sam",
+        }),
+      ).rejects.toThrow("FORBIDDEN");
+      await expect(
+        f.t.mutation(internal.viewer.bootstrapAdmin, {
+          identity: "https://clerk.test|maya",
+        }),
+      ).rejects.toThrow("ADMIN_ALREADY_CONFIGURED");
+      const operator = (await f.operator.query(api.viewer.me, {}))!;
+      await f.t.run((ctx) =>
+        ctx.db.patch("users", operator.id, { role: "user" }),
+      );
+      await f.t.mutation(internal.viewer.bootstrapAdmin, {
+        identity: "https://clerk.test|maya",
+      });
+      expect((await f.maya.query(api.viewer.me, {}))?.role).toBe("admin");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe("notification bell", () => {
   it("keeps notifications private and prevents another recipient from marking them read", async () => {
     const f = await setup();

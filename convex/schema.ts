@@ -4,8 +4,9 @@ export const category=v.union(v.literal('Power tools'),v.literal('Garden'),v.lit
 export const condition=v.union(v.literal('Like new'),v.literal('Good'),v.literal('Fair'));
 export const status=v.union(...(['pending','approved','declined','cancelled','returned','expired'] as const).map(v.literal));
 export const kind=v.union(...(['request.created','request.approved','request.declined','request.cancelled','request.expired','loan.returned'] as const).map(v.literal));
+export const role=v.union(v.literal('user'),v.literal('admin'));
 export default defineSchema({
- users:defineTable({identity:v.string(),alias:v.string(),avatar:v.number(),imageUrl:v.optional(v.string()),notificationsReadThrough:v.optional(v.number()),role:v.union(v.literal('user'),v.literal('admin')),trusted:v.boolean()}).index('identity',['identity']),
+ users:defineTable({identity:v.string(),alias:v.string(),avatar:v.number(),imageUrl:v.optional(v.string()),notificationsReadThrough:v.optional(v.number()),role,trusted:v.boolean()}).index('identity',['identity']).index('role',['role']),
  tools:defineTable({ownerId:v.id('users'),name:v.string(),search:v.string(),category,condition,description:v.string(),revision:v.number(),scheduleRevision:v.number(),active:v.boolean(),removedAt:v.optional(v.number())}).index('active',['active']).index('owner',['ownerId','active']).index('category',['active','category']).searchIndex('search',{searchField:'search',filterFields:['active','category']}),
  loans:defineTable({toolId:v.id('tools'),lenderId:v.id('users'),borrowerId:v.id('users'),title:v.string(),category,start:v.string(),end:v.string(),status,reason:v.optional(v.string()),revision:v.number(),updatedAt:v.number(),returnedAt:v.optional(v.number())}).index('tool',['toolId','status','start']).index('borrower',['borrowerId','status']).index('lender',['lenderId','status']).index('due',['status','end']).index('start',['status','start']),
  reservations:defineTable({toolId:v.id('tools'),day:v.string(),loanId:v.id('loans')}).index('day',['toolId','day']).index('loan',['loanId']),

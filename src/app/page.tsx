@@ -1,9 +1,9 @@
 import { Suspense } from "react";
-import { FrontendApplication } from "@/features/frontend-application";
+import { LendLoopApp } from "@/features/lendloop-app";
 export default function Page() {
   return (
     <Suspense fallback={<p role="status">Loading LendLoop…</p>}>
-      <FrontendApplication />
+      <LendLoopApp />
     </Suspense>
   );
 }

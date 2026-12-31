@@ -98,5 +98,12 @@ test.describe("administrator live application", () => {
     ).toBeVisible();
     await page.getByRole("tab", { name: "Lenders", exact: true }).click();
     await expect(page.locator(".lenders")).toBeVisible();
+    await page.getByRole("tab", { name: "Users", exact: true }).click();
+    await expect(
+      page.getByRole("region", { name: "User roles" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("combobox", { name: /^Role for/ }).first(),
+    ).toBeVisible();
   });
 });

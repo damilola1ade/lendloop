@@ -1,8 +1,56 @@
-![LendLoop design](LendLoop-Design.png)
-
 # LendLoop
 
 A neighborhood tool-lending app with listings, borrow requests, approvals, returns, a notification bell, and email reminders.
+
+## Screenshots
+
+### Home
+
+![Home](assets/screenshots/home.png)
+
+### Sign In
+
+![Sign In](assets/screenshots/sign-in.png)
+
+### Browse Tools
+
+![Browse Tools](assets/screenshots/browse-tools.png)
+
+### My Listings
+
+![My Listings](assets/screenshots/my-listings.png)
+
+### My Requests
+
+![My Requests](assets/screenshots/my-requests.png)
+
+### Incoming Requests
+
+![Incoming Requests](assets/screenshots/incoming-requests.png)
+
+### List a Tool
+
+![List a Tool](assets/screenshots/list-a-tool.png)
+
+### Administration
+
+![Administration](assets/screenshots/administration.png)
+
+### Notification Bell
+
+![Notification Bell](assets/screenshots/notification-bell.png)
+
+### Email Notifications
+
+![Email Notifications](assets/screenshots/email-notifications.png)
+
+### Convex Database
+
+![Convex Database](assets/screenshots/convex-database.png)
+
+### n8n Automation Workflows
+
+![n8n Automation Workflows](assets/screenshots/n8n-workflows.png)
 
 ## Local setup
 
@@ -102,6 +150,8 @@ The check does not send an email. Once enabled, create a new borrow request to t
 - **Gmail:** optional email delivery from Convex.
 
 Loan changes create durable events. n8n processes them through signed callbacks, and Convex records notifications without duplicates. PostgreSQL stores n8n configuration; application records stay in Convex.
+
+Admins manage roles under **Administration → Users**. Changes require confirmation, are audited, and cannot remove the last admin. For the first admin only, set `ADMIN_BOOTSTRAP_ENABLED=true` and `ADMIN_BOOTSTRAP_IDENTITY` to the intended user's exact Convex `identity` in the deployment environment, run `npx convex run viewer:bootstrapAdmin '{"identity":"USER_IDENTITY"}'`, then disable the flag. Later role changes use the UI.
 
 ## Security and data minimization
 

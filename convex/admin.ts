@@ -4,19 +4,63 @@ import {
   paginationResultValidator,
 } from "convex/server";
 import { query, mutation } from "./_generated/server";
-import { administrator, command, fail, person } from "./lib/auth";
-import { lender } from "./projections";
+import { administrator, command, fail, person, self } from "./lib/auth";
+import { lender, member } from "./projections";
+import { role } from "./schema";
+
+export const users = query({
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(member),
+  handler: async (ctx, { paginationOpts }) => {
+    await administrator(ctx);
+    const page = await ctx.db
+      .query("users")
+      .withIndex("identity")
+      .paginate(paginationOpts);
+    return { ...page, page: page.page.map(self) };
+  },
+});
+
+export const setRole = mutation({
+  args: { id: v.id("users"), role, expected: role, commandId: v.string() },
+  returns: v.id("users"),
+  handler: async (ctx, args) => {
+    const actor = await administrator(ctx);
+    return command(ctx, actor, "role", args.commandId, args, async () => {
+      const target = await ctx.db.get("users", args.id);
+      if (!target) fail("NOT_FOUND");
+      if (target.role === args.role) return target._id;
+      if (target.role !== args.expected) fail("REVISION_CONFLICT");
+      if (target.role === "admin" && args.role === "user") {
+        // Two indexed rows are enough to prove another admin exists. Reading
+        // this range in the transaction also protects concurrent demotions.
+        const admins = await ctx.db
+          .query("users")
+          .withIndex("role", (q) => q.eq("role", "admin"))
+          .take(2);
+        if (!admins.some((user) => user._id !== target._id)) fail("LAST_ADMIN");
+      }
+      await ctx.db.patch("users", target._id, { role: args.role });
+      await ctx.db.insert("audit", {
+        actor: actor._id,
+        target: target._id,
+        before: target.role,
+        after: args.role,
+        reason: "ROLE_ASSIGNMENT",
+      });
+      return target._id;
+    });
+  },
+});
 export const lenders = query({
   args: { paginationOpts: paginationOptsValidator },
   returns: paginationResultValidator(lender),
   handler: async (ctx, args) => {
     await administrator(ctx);
-    const page = await ctx.db
-      .query("users")
-      .paginate({
-        ...args.paginationOpts,
-        numItems: Math.min(24, args.paginationOpts.numItems),
-      });
+    const page = await ctx.db.query("users").paginate({
+      ...args.paginationOpts,
+      numItems: Math.min(24, args.paginationOpts.numItems),
+    });
     return {
       ...page,
       page: await Promise.all(

@@ -16,5 +16,7 @@ export default defineApp({
     GMAIL_APP_PASSWORD: v.optional(v.string()),
     CLERK_SECRET_KEY: v.optional(v.string()),
     APP_URL: v.optional(v.string()),
+    ADMIN_BOOTSTRAP_ENABLED: v.optional(v.string()),
+    ADMIN_BOOTSTRAP_IDENTITY: v.optional(v.string()),
   },
 });

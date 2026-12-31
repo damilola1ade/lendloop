@@ -6,6 +6,7 @@ import {
   AlertDialogDescription,
 } from "@/components/ui/alert-dialog";
 import { useClock } from "@/lib/clock";
+import { ConvexError } from "convex/values";
 import { useRef, useState, useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -449,9 +450,15 @@ export function Confirmation({
                 try {
                   await run(key.current);
                   close();
-                } catch {
+                } catch (error) {
                   setError(
-                    "This action couldn’t complete. Check your connection and refresh if the record changed.",
+                    error instanceof ConvexError &&
+                      error.data !== null &&
+                      typeof error.data === "object" &&
+                      "code" in error.data &&
+                      error.data.code === "LAST_ADMIN"
+                      ? "You can’t remove the last admin. Make another user an admin first."
+                      : "This action couldn’t complete. Check your connection and refresh if the record changed.",
                   );
                 } finally {
                   setBusy(false);
