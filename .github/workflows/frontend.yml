@@ -3,6 +3,7 @@ on: [push, pull_request]
 jobs:
   check:
     runs-on: ubuntu-latest
+    environment: dev
     env:
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
@@ -13,6 +14,17 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Check required configuration
+        shell: bash
+        run: |
+          missing=0
+          for name in NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY CLERK_SECRET_KEY NEXT_PUBLIC_CONVEX_URL; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing $name. Configure it in the GitHub Actions dev environment."
+              missing=1
+            fi
+          done
+          exit "$missing"
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
