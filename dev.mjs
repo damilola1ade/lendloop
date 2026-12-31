@@ -29,16 +29,30 @@ process.on("SIGTERM", () => stop(143));
 
 function run(script, server = false) {
   return new Promise((resolve) => {
+    const frontend = script === "dev:frontend";
     const child = spawn(
       process.platform === "win32" ? "npm.cmd" : "npm",
-      ["run", script],
+      ["run", script, ...(frontend ? ["--", "--port", "3000"] : [])],
       {
         cwd: fileURLToPath(new URL(".", import.meta.url)),
-        stdio: "inherit",
+        stdio: frontend ? ["inherit", "pipe", "inherit"] : "inherit",
         detached: grouped,
       },
     );
     children.add(child);
+    if (frontend) {
+      let output = "";
+      let announced = false;
+      child.stdout.on("data", (chunk) => {
+        process.stdout.write(chunk);
+        output = (output + chunk.toString()).slice(-1024);
+        if (!announced && !stopping && output.includes("Ready in")) {
+          announced = true;
+          console.log("\nFrontend: http://localhost:3000");
+          console.log("n8n dashboard: http://localhost:5678\n");
+        }
+      });
+    }
     child.once("error", (error) => {
       children.delete(child);
       console.error(`Could not start ${script}: ${error.message}`);
@@ -58,9 +72,14 @@ function run(script, server = false) {
 
 console.log("Starting Docker services. Docker Desktop must be running.");
 if ((await run("automation:up")) && !stopping) {
-  console.log("Starting Convex and Next.js. Press Ctrl+C to stop both.");
   console.log(
-    "Docker services stay running; stop them with npm run automation:down.",
+    "Connecting n8n automation to the development Convex deployment.",
   );
-  await Promise.all([run("dev:convex", true), run("dev:frontend", true)]);
+  if ((await run("automation:connect")) && !stopping) {
+    console.log("Starting Convex and Next.js. Press Ctrl+C to stop both.");
+    console.log(
+      "Docker services stay running; stop them with npm run automation:down.",
+    );
+    await Promise.all([run("dev:convex", true), run("dev:frontend", true)]);
+  }
 }

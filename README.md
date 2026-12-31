@@ -103,7 +103,7 @@ Start Docker Desktop, then run:
 npm run dev
 ```
 
-This starts the Docker automation services, then runs Convex and Next.js together. Ctrl+C stops both development servers. Docker stays running; use `npm run automation:down` to stop its containers. To run either server separately, use `npm run dev:frontend` or `npm run dev:convex`.
+This starts n8n and its Docker services, connects the HTTPS tunnel to the development Convex deployment, then runs Convex and Next.js together. Startup stops if the automation connection fails. Complete the first-time n8n setup below before using this combined command. Ctrl+C stops both development servers. Docker stays running; use `npm run automation:down` to stop its containers. To run either server separately, use `npm run dev:frontend` or `npm run dev:convex`.
 
 Open **http://localhost:3000**. Sign in and create a listing. Use a second account to test borrowing.
 
@@ -127,7 +127,7 @@ npm run automation:connect
 
 The connection command configures signing keys and the temporary HTTPS callback on your development Convex deployment, then enables automation.
 
-Keep Docker running. After a restart, run `automation:up` and `automation:connect` again; do not reimport published workflows. Overdue reminders run daily at **09:00 UTC**.
+After the first setup, `npm run dev` starts and reconnects automation automatically; do not reimport published workflows. Keep Docker running for notifications and the daily overdue reminders at **09:00 UTC**.
 
 See [automation/README.md](automation/README.md) for troubleshooting, stopping services, and recovery.
 
