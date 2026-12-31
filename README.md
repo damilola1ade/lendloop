@@ -1,6 +1,6 @@
 # LendLoop
 
-A neighborhood tool-lending app with listings, borrow requests, approvals, returns, a notification bell, and email reminders.
+A neighborhood tool-sharing app built with Next.js, React, TypeScript, Convex, Clerk, and n8n. Borrow tools, manage listings, and receive automated notifications.
 
 ## Screenshots
 
