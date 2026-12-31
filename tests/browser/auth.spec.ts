@@ -1,9 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-test("public board leads to the real Clerk sign-in form", async ({
-  page,
-}, testInfo) => {
+test("public board leads to the real Clerk sign-in form", async ({ page }) => {
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Borrow a tool. Lend a hand." }),
@@ -17,10 +15,6 @@ test("public board leads to the real Clerk sign-in form", async ({
   await expect(
     page.getByRole("button", { name: "Continue preview" }),
   ).toHaveCount(0);
-  await page.screenshot({
-    path: testInfo.outputPath("clerk-sign-in.png"),
-    fullPage: true,
-  });
 });
 
 test("Clerk registration is available", async ({ page }) => {
@@ -73,7 +67,7 @@ test("forged local preview data does not grant an authenticated session", async 
 for (const width of [360, 1440]) {
   test(`public board accessibility and layout at ${width}`, async ({
     page,
-  }, testInfo) => {
+  }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
@@ -90,9 +84,5 @@ for (const width of [360, 1440]) {
       .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
       .analyze();
     expect(result.violations).toEqual([]);
-    await page.screenshot({
-      path: testInfo.outputPath("public-board.png"),
-      fullPage: true,
-    });
   });
 }

@@ -56,16 +56,15 @@ A neighborhood tool-lending app with listings, borrow requests, approvals, retur
 
 You need Node.js 22.12+, npm, Docker Desktop, and Clerk and Convex accounts. Next.js and n8n run locally; Clerk and Convex are hosted services.
 
-### 1. Install
+### 1. Configure authentication and the backend
+
+Copy [`.env.example`](.env.example) to `.env.local`:
 
 ```sh
-nvm use
-npm ci
+cp .env.example .env.local
 ```
 
-### 2. Configure authentication and the backend
-
-Create a Clerk application and enable its **Convex integration**. Add your Clerk keys to `.env.local`:
+Create a Clerk application and enable its **Convex integration**. Replace the Clerk placeholders in `.env.local`:
 
 ```dotenv
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_publishable_key
@@ -81,21 +80,30 @@ AUTOMATION_ENABLED=false
 EMAIL_ENABLED=false
 ```
 
-Start Convex and select your project:
+### 2. Install and initialize
 
 ```sh
-npx convex dev
+nvm use
+npm install
 ```
 
-The CLI adds `CONVEX_DEPLOYMENT` and `NEXT_PUBLIC_CONVEX_URL` to `.env.local`. Leave it running.
+Installation runs `convex dev --once`, prompts for Convex sign-in/project selection if needed, preserves or generates local automation secrets, and builds the signing adapter. The Convex CLI adds `CONVEX_DEPLOYMENT` and `NEXT_PUBLIC_CONVEX_URL` to `.env.local`. CI, production builds, and environments with a Convex deploy key skip this local setup.
+
+To rerun initialization later:
+
+```sh
+npm run postinstall
+```
 
 ### 3. Start the app
 
-In another terminal:
+Start Docker Desktop, then run:
 
 ```sh
 npm run dev
 ```
+
+This starts the Docker automation services, then runs Convex and Next.js together. Ctrl+C stops both development servers. Docker stays running; use `npm run automation:down` to stop its containers. To run either server separately, use `npm run dev:frontend` or `npm run dev:convex`.
 
 Open **http://localhost:3000**. Sign in and create a listing. Use a second account to test borrowing.
 
@@ -151,6 +159,16 @@ The check does not send an email. Once enabled, create a new borrow request to t
 
 Loan changes create durable events. n8n processes them through signed callbacks, and Convex records notifications without duplicates. PostgreSQL stores n8n configuration; application records stay in Convex.
 
+The UI separates session handling (`lendloop-app.tsx`), page orchestration (`application-content.tsx`), and dialog workflows (`application-dialogs.tsx`). Shared validation keeps browser feedback consistent with backend rules; the backend remains authoritative.
+
+| Decision                                           | Reason and tradeoff                                                                                                        |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Convex owns loans and reservations                 | Transactions prevent overlapping approvals. n8n outages can delay notifications without undoing a committed loan.          |
+| Durable outbox with bounded retries                | Events survive transient failures. Exhausted events require operator review and audited replay.                            |
+| Separate verifier and signer                       | n8n does not hold signing keys or recipient addresses. The extra services require deployment and key management.           |
+| Clerk manages authentication; Convex manages roles | Permissions are checked with application data on every protected operation. MFA enrollment remains an account setup step.  |
+| Per-request CSP nonces                             | Scripts require an approved nonce. Pages render dynamically, and inline styles remain allowed for Clerk and UI components. |
+
 Admins manage roles under **Administration → Users**. Changes require confirmation, are audited, and cannot remove the last admin. For the first admin only, set `ADMIN_BOOTSTRAP_ENABLED=true` and `ADMIN_BOOTSTRAP_IDENTITY` to the intended user's exact Convex `identity` in the deployment environment, run `npx convex run viewer:bootstrapAdmin '{"identity":"USER_IDENTITY"}'`, then disable the flag. Later role changes use the UI.
 
 ## Security and data minimization
@@ -163,6 +181,9 @@ Admins manage roles under **Administration → Users**. Changes require confirma
 - Email recipients come from verified Clerk addresses. Profiles store a display name and optional photo; a display name can fall back to an email address.
 - There are no structured fields for home addresses, phone numbers, location or payments. Free-text fields can still contain personal information.
 - Secrets and session files are Git-ignored. Never put private keys in `NEXT_PUBLIC_*` variables.
+- A strict nonce-based Content Security Policy protects scripts while allowing the configured Convex HTTPS/WebSocket connection and Clerk authentication. [Clerk's CSP guidance](https://clerk.com/docs/guides/secure/best-practices/csp-headers) explains the integration.
+
+Before production, enable MFA in Clerk and enroll every administrator through **Manage account → Security**. Confirm that a fresh sign-in requires a second factor; the current role checks alone do not enforce MFA enrollment. See [Clerk's authentication settings](https://clerk.com/docs/guides/configure/auth-strategies/sign-up-sign-in-options).
 
 Loan history and delivery records currently have no automatic deletion policy. Gmail delivery is not guaranteed exactly once; uncertain sends require review before retrying.
 
@@ -179,6 +200,12 @@ npm run test:browser
 
 Live member/admin browser tests require saved Clerk sessions and are skipped when these are absent.
 
-Before production, replace the temporary tunnel, configure production credentials and an HTTPS app URL, and establish backups, monitoring and a data-retention policy.
+## Running in production
+
+I would deploy the frontend behind HTTPS, use production Clerk and Convex environments with separate credentials, and replace local Docker hosting and the temporary tunnel with an always-on automation host and stable HTTPS endpoint. The n8n editor and internal services would remain private.
+
+Before launch, I would enforce administrator MFA, configure secret rotation, add external failure alerts, test encrypted backup restoration, and define a retention policy for user records. I would also run the authenticated browser tests against a staging environment and verify notification delivery and recovery after an outage. Gmail sends with uncertain outcomes would require review before retrying.
+
+See the [automation production runbook](automation/README.md#production-readiness) for operational details.
 
 Third-party licences: [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

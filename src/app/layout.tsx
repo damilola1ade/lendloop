@@ -26,6 +26,7 @@ export default async function Layout({
       </head>
       <body>
         <ClerkProvider
+          dynamic
           signInUrl="/sign-in"
           signUpUrl="/sign-up"
           signInFallbackRedirectUrl="/browse"

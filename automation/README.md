@@ -90,3 +90,15 @@ npx convex run --deployment hardy-wolf-334 automation:replay '{"eventId":"COPY_T
 ```
 
 This retains the event's semantic key and writes an audit record. Delivered events are no-ops. Ordinary users cannot call this internal function. Avoid multiplying request-workflow retries with dispatcher retries: request HTTP nodes do not retry; the dispatcher owns their retry budget. Reminder callbacks use three bounded n8n attempts, where no outbox retry is involved.
+
+## Production readiness
+
+The supplied Compose stack is a local development deployment. A production host, DNS name, and credentials still need to be selected and provisioned.
+
+1. Run the automation services on an always-on host with persistent storage and HTTPS. Use a stable verifier hostname or a named tunnel; expose only `/v1/events`. Keep the n8n editor behind private access, with PostgreSQL and the signer reachable only inside the service network. Verify that unsigned event requests fail and editor/health routes are unavailable through the public hostname.
+2. Keep production credentials separate from development. Configure the production Convex deployment's `N8N_EVENTS_URL` to the stable HTTPS event URL and its matching directional keys. Set the signer's `CONVEX_SITE_URL` to that same deployment. Keep dispatch paused until the signed round trip passes. The local `automation:connect` helper deliberately refuses production; do not remove its guard to deploy.
+3. Monitor unresolved Convex `operations`, failed/overdue `outbox` events, missed daily `runs`, and service health. Route alerts to an operator outside this n8n instance so an n8n outage cannot silence its own alert. Define who responds and how quickly; these alerts are not provisioned by this repository.
+4. Back up Convex data, PostgreSQL, n8n storage, replay storage, and the matching n8n encryption/signing keys to encrypted storage outside the host. Test a restore in isolation with dispatch and email disabled before enabling schedules. Preserving database volumes alone does not prove recovery works.
+5. After a service interruption, restore connectivity before considering replay. Inspect receipts first; replay only failed undelivered outbox events. Review uncertain SMTP sends separately because Gmail acceptance cannot guarantee exactly-once delivery. Record the incident and resolution in the operator log.
+
+Use a separate test deployment to rehearse duplicate callbacks, a multi-page overdue run, a returned loan, an unreachable verifier, and recovery after restart. Existing automated checks cover these application behaviors; host failover and backup restoration need deployment-specific exercises. Set a retention period for loan/delivery records before accepting real user data.

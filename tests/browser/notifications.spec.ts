@@ -102,7 +102,7 @@ test.beforeEach(async ({ page }) => {
 for (const width of [320, 390, 768, 1024, 1440]) {
   test(`bell menu fits and supports keyboard navigation at ${width}px`, async ({
     page,
-  }, info) => {
+  }) => {
     await page.setViewportSize({ width, height: width < 500 ? 844 : 1024 });
     await page.goto("/__notification-fixture");
     const bell = page.getByRole("button", { name: "Notifications, 15 unread" });
@@ -122,9 +122,6 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(
       width < 500 ? 844 : 1024,
     );
-    await page.screenshot({
-      path: info.outputPath(`notification-bell-${width}.png`),
-    });
     expect(
       (
         await new AxeBuilder({ page })
@@ -204,7 +201,7 @@ test("preserves unread state and shows a retryable read error", async ({
 for (const width of [320, 1440]) {
   test(`admin Users tab supports confirmation and role changes at ${width}px`, async ({
     page,
-  }, info) => {
+  }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/__notification-fixture?roles=1");
     await expect(
@@ -237,9 +234,6 @@ for (const width of [320, 1440]) {
     await expect(
       page.getByText("Role updated.", { exact: true }),
     ).toBeVisible();
-    await page.screenshot({
-      path: info.outputPath(`admin-users-${width}.png`),
-    });
   });
 }
 

@@ -7,7 +7,10 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "next dev --hostname localhost",
+    "postinstall": "node setup.mjs",
+    "dev": "node dev.mjs",
+    "dev:frontend": "next dev --hostname localhost",
+    "dev:convex": "convex dev",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
